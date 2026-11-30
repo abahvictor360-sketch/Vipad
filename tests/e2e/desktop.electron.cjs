@@ -8,7 +8,9 @@ const { chromium } = require('playwright');
 (async () => {
   const exe = process.argv[2];
   const port = 9300 + Math.floor(Math.random() * 500);
-  const child = spawn(exe, ['--no-sandbox', `--remote-debugging-port=${port}`], { stdio: 'ignore' });
+  // a fresh profile each run, so files restored from a previous run never hide the start screen
+  const profile = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'vipad-profile-'));
+  const child = spawn(exe, ['--no-sandbox', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`], { stdio: 'ignore' });
   let browser;
   for (let i = 0; i < 60 && !browser; i++) {
     try { browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`); } catch { await new Promise((r) => setTimeout(r, 500)); }
@@ -59,7 +61,7 @@ const { chromium } = require('playwright');
   const path = require('node:path');
   const projectPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vipad-')), 'Fixture tone.vipad');
   fs.copyFileSync(path.join(__dirname, '..', 'fixtures', 'tone.vipad'), projectPath);
-  const second = spawn(exe, ['--no-sandbox', projectPath], { stdio: 'ignore' });
+  const second = spawn(exe, ['--no-sandbox', `--user-data-dir=${profile}`, projectPath], { stdio: 'ignore' });
   await win.waitForFunction(() => document.querySelector('.doc-tab.on')?.textContent?.includes('Fixture tone'), null, { timeout: 15000 });
   second.kill();
   const sizeBefore = fs.statSync(projectPath).size;
