@@ -9,6 +9,7 @@ test.describe('autosave & recovery', () => {
     await openApp(page);
     await generateTone(page, 2);
     await page.getByTestId('select-all').click();
+    await page.getByTestId('tab-levels').click();
     await page.getByTestId('fx-amplify').click();
     await page.getByLabel('Gain value').fill('-12');
     await page.getByTestId('effect-apply').click();

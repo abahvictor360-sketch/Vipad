@@ -19,6 +19,73 @@ const sendAction = (action) => {
 };
 
 const isMac = process.platform === 'darwin';
+
+// ---------------------------------------------------------------- files: .vipad projects and audio
+const OPENABLE = /\.(vipad|wav|mp3|ogg|oga|flac|m4a|aac|opus|webm|aif|aiff|aifc|au|snd|caf|mp4|wma)$/i;
+const AUDIO_EXTS = ['wav', 'mp3', 'ogg', 'oga', 'flac', 'm4a', 'aac', 'opus', 'webm', 'aif', 'aiff', 'aifc', 'au', 'snd', 'caf', 'mp4', 'wma'];
+/** Paths the user chose or opened: the only places Save may write without asking again. */
+const writable = new Set();
+let pendingOpen = [];
+const filesFromArgv = (argv) => argv.slice(1).filter((a) => !a.startsWith('-') && OPENABLE.test(a) && fs.existsSync(a));
+function readForRenderer(p) {
+  const data = fs.readFileSync(p);
+  if (/\.vipad$/i.test(p)) writable.add(path.resolve(p));
+  return { path: p, name: path.basename(p), data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength) };
+}
+function openPaths(paths) {
+  const files = [];
+  for (const p of paths) {
+    try { files.push(readForRenderer(p)); } catch { /* unreadable: skip */ }
+  }
+  if (!files.length) return;
+  if (win && !win.webContents.isLoading()) win.webContents.send('vipad:open-files', files);
+  else pendingOpen.push(...files);
+}
+// macOS: double-click / drag onto the dock icon (may arrive before the window exists)
+app.on('open-file', (e, p) => {
+  e.preventDefault();
+  openPaths([p]);
+});
+function setupFileIpc() {
+  ipcMain.handle('vipad:file-pending', () => {
+    const list = pendingOpen;
+    pendingOpen = [];
+    return list;
+  });
+  ipcMain.handle('vipad:file-open', async () => {
+    const r = await dialog.showOpenDialog(win, {
+      title: 'Open audio or a Vipad project',
+      properties: ['openFile', 'multiSelections'],
+      filters: [
+        { name: 'Audio & Vipad projects', extensions: ['vipad', ...AUDIO_EXTS] },
+        { name: 'Vipad project', extensions: ['vipad'] },
+        { name: 'All files', extensions: ['*'] },
+      ],
+    });
+    if (r.canceled) return [];
+    return r.filePaths.map(readForRenderer);
+  });
+  ipcMain.handle('vipad:file-save', async (_e, opts) => {
+    const data = Buffer.from(opts.data);
+    let target = opts.path ? path.resolve(String(opts.path)) : null;
+    if (!target || !writable.has(target)) {
+      const r = await dialog.showSaveDialog(win, {
+        title: 'Save Vipad project',
+        defaultPath: path.join(app.getPath('documents'), String(opts.defaultName || 'Untitled.vipad').replace(/[\\/:*?"<>|]+/g, '_')),
+        filters: [{ name: 'Vipad project', extensions: ['vipad'] }],
+      });
+      if (r.canceled || !r.filePath) return null;
+      target = /\.vipad$/i.test(r.filePath) ? r.filePath : `${r.filePath}.vipad`;
+    }
+    // write to a temporary file first so a crash never leaves a half-written project
+    const tmp = `${target}.saving`;
+    fs.writeFileSync(tmp, data);
+    fs.renameSync(tmp, target);
+    writable.add(target);
+    if (isMac) app.addRecentDocument(target);
+    return { path: target, name: path.basename(target) };
+  });
+}
 let win = null;
 
 if (!app.requestSingleInstanceLock()) {
@@ -29,6 +96,7 @@ if (!app.requestSingleInstanceLock()) {
       if (win.isMinimized()) win.restore();
       win.focus();
       sendAction(actionFromArgv(argv));
+      openPaths(filesFromArgv(argv));
     }
   });
 }
@@ -53,6 +121,8 @@ function createWindow() {
     },
   });
   win.once('ready-to-show', () => win.show());
+  // files passed on the command line (Windows/Linux "Open with…", double-click)
+  openPaths(filesFromArgv(process.argv));
   const startAction = actionFromArgv(process.argv);
   win.loadFile(path.join(__dirname, '..', 'dist', 'app.html'), startAction ? { query: { action: startAction } } : undefined);
 
@@ -215,6 +285,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media' || permission === 'speaker-selection');
   ipcMain.handle('vipad:create-shortcut', () => createDesktopShortcut());
   setupLinkIpc();
+  setupFileIpc();
   buildMenu();
   setupQuickActions();
   createWindow();

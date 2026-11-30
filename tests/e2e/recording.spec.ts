@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openApp, docInfo, generateTone } from './helpers';
+import { openApp, docInfo, generateTone, openMenu, menuItem } from './helpers';
 
 const recStatus = (page: import('@playwright/test').Page) => page.evaluate(() => (window as any).__vipadRec?.getState().status);
 
@@ -10,7 +10,7 @@ test.describe('live recording (in the editor)', () => {
   });
 
   test('records live in the editor with a moving meter, REC badge and red clock', async ({ page }) => {
-    await page.getByTestId('record').click(); // transport record button
+    await page.getByTestId('topbar-record').click();
     await expect(page.getByTestId('live-recording')).toBeVisible();
     await expect(page.getByTestId('rec-badge')).toBeVisible();
     await expect(page.getByTestId('clock')).toHaveClass(/rec/);
@@ -72,8 +72,7 @@ test.describe('live recording (in the editor)', () => {
   test('record options dialog: insert into current file at the cursor', async ({ page }) => {
     await generateTone(page, 1);
     const n = (await docInfo(page))!.length;
-    await page.getByTestId('main-menu').click();
-    await page.getByTestId('mm-Control').click();
+    await openMenu(page, 'Control');
     await page.getByRole('menuitem', { name: 'Record Options…' }).click();
     await page.getByTestId('rec-dest').selectOption('insert');
     await page.getByTestId('rec-start').click();
@@ -144,7 +143,7 @@ test('recordings are stereo by default, and older saved settings move to stereo 
   });
   await openApp(page);
   expect(await page.evaluate(() => (window as any).__vipadSettings.getState().recordChannels)).toBe(2);
-  await page.getByTestId('record').click();
+  await page.getByTestId('topbar-record').click();
   await page.waitForTimeout(1200);
   await page.getByTestId('tp-stop').click();
   await expect(page.getByTestId('waveform')).toBeVisible();

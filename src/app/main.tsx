@@ -31,7 +31,7 @@ if (!isElectron() && !isNative() && 'serviceWorker' in navigator && import.meta.
 
 // expose store for automated end-to-end tests
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('e2e')) {
-  Promise.all([import('../store/editor'), import('../store/multitrack'), import('../store/settings'), import('../store/recording'), import('./updates')]).then(([e, m, s, r, u]) => {
-    Object.assign(window as unknown as Record<string, unknown>, { __vipad: e.useEditor, __vipadMT: m.useMultitrack, __vipadSettings: s.useSettings, __vipadRec: r.useRecording, __vipadUpdates: u.useUpdates });
+  Promise.all([import('../store/editor'), import('../store/multitrack'), import('../store/settings'), import('../store/recording'), import('./updates'), import('./project')]).then(([e, m, s, r, u, p]) => {
+    Object.assign(window as unknown as Record<string, unknown>, { __vipad: e.useEditor, __vipadMT: m.useMultitrack, __vipadSettings: s.useSettings, __vipadRec: r.useRecording, __vipadUpdates: u.useUpdates, __vipadProject: p });
   });
 }

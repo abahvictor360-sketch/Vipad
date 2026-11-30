@@ -11,6 +11,17 @@ contextBridge.exposeInMainWorld('vipadDesktop', {
     return () => ipcRenderer.removeListener('vipad:action', handler);
   },
   platform: process.platform,
+  /** Vipad project files (.vipad) and audio: native dialogs; Save writes back to the file you chose. */
+  files: {
+    save: (opts) => ipcRenderer.invoke('vipad:file-save', opts),
+    open: () => ipcRenderer.invoke('vipad:file-open'),
+    pending: () => ipcRenderer.invoke('vipad:file-pending'),
+    onOpen: (cb) => {
+      const h = (_e, files) => cb(files);
+      ipcRenderer.on('vipad:open-files', h);
+      return () => ipcRenderer.removeListener('vipad:open-files', h);
+    },
+  },
   /** Vipad Link: Linux virtual microphone (pactl) and VBAN (Voicemeeter) over UDP. */
   link: {
     micStatus: () => ipcRenderer.invoke('vipad:vmic-status'),

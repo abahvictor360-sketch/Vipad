@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { openApp, docInfo, generateTone, makeWav, dragSelect } from './helpers';
+import { openApp, docInfo, generateTone, makeWav, dragSelect, openMenu, menuItem } from './helpers';
 import { readFileSync } from 'node:fs';
 
 const mtInfo = (page: Page) =>
@@ -97,7 +97,7 @@ test.describe('multitrack', () => {
 
   test('records a new track with the fake microphone', async ({ page }) => {
     await page.getByTestId('multitrack-toggle').check();
-    await page.getByTestId('mt-record').click();
+    await page.getByTestId('topbar-record').click();
     await expect(page.getByTestId('live-recording')).toBeVisible();
     await page.waitForTimeout(1200);
     await page.getByTestId('tp-stop').click();
@@ -127,47 +127,47 @@ test.describe('main menu & restoration', () => {
     await page.getByLabel('Waveform').selectOption('sine');
     await page.getByTestId('generate-insert').click();
     await dragSelect(page, 0.1, 0.3);
-    await page.getByTestId('main-menu').click();
-    await page.getByTestId('mm-Restore').click();
-    await expect(page.getByTestId('menu-apply-noise')).toBeDisabled();
-    await page.getByTestId('menu-grab-noise').click();
+    await openMenu(page, 'Restore');
+    await expect(menuItem(page, 'menu-apply-noise')).toBeDisabled();
+    await menuItem(page, 'menu-grab-noise').click();
     await expect(page.locator('.toast-success').last()).toContainText('Noise sample captured');
-    await page.getByTestId('main-menu').click();
-    await page.getByTestId('mm-Restore').click();
-    await page.getByTestId('menu-apply-noise').click();
+    await openMenu(page, 'Restore');
+    await menuItem(page, 'menu-apply-noise').click();
     await page.getByTestId('effect-apply').click();
     await expect(page.locator('.toast-success').last()).toContainText('Noise Reduction (from Sample) applied');
-    await page.getByTestId('main-menu').click();
-    await page.getByTestId('mm-Restore').click();
-    await page.getByTestId('menu-mbgate').click();
+    await openMenu(page, 'Restore');
+    await menuItem(page, 'menu-mbgate').click();
     await page.getByTestId('effect-apply').click();
     await expect(page.locator('.toast-success').last()).toContainText('Multi-band Noise Gate applied');
   });
 
   test('settings dialog changes export defaults', async ({ page }) => {
     await generateTone(page, 1);
-    await page.getByTestId('main-menu').click();
-    await page.getByTestId('mm-Tools').click();
-    await page.getByTestId('menu-settings').click();
+    await openMenu(page, 'Tools');
+    await menuItem(page, 'menu-settings').click();
     await page.getByLabel('Format').selectOption('wav');
     await page.getByRole('button', { name: 'Done' }).click();
     await page.getByTestId('export').click();
     await expect(page.getByTestId('fmt-wav')).toHaveAttribute('aria-checked', 'true');
   });
 
-  test('saves and re-opens a project file with tracks', async ({ page }) => {
+  test('saves and re-opens a multitrack session as a .vipad project', async ({ page }) => {
+    await page.addInitScript(() => { (window as any).showSaveFilePicker = undefined; }); // use the download fallback
+    await page.reload();
+    await page.waitForFunction(() => (window as any).__vipadMT);
     await generateTone(page, 1);
     await page.getByTestId('multitrack-toggle').check();
     await page.getByTestId('mt-add-doc').click();
-    await page.getByTestId('main-menu').click();
-    await page.getByTestId('mm-File').click();
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: /Save Project/ }).click()]);
+    await page.evaluate(() => (window as any).__vipadMT.getState().updateTrack((window as any).__vipadMT.getState().session.tracks[0].id, { volumeDb: -4, pan: 0.5 }));
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId('mt-save').click()]);
     expect(dl.suggestedFilename()).toMatch(/\.vipad$/);
     const bytes = readFileSync((await dl.path())!);
-    await page.reload();
-    await page.waitForFunction(() => (window as any).__vipadMT);
-    await page.getByTestId('project-input').setInputFiles({ name: 'p.vipad', mimeType: 'application/json', buffer: bytes });
+    expect(bytes.subarray(0, 8).toString()).toBe('VIPADPRJ');
+    await page.evaluate(() => (window as any).__vipadMT.getState().clear());
+    await page.getByTestId('file-input').setInputFiles({ name: 'session.vipad', mimeType: 'application/octet-stream', buffer: bytes });
     await expect.poll(async () => (await mtInfo(page)).tracks.length).toBe(1);
     await expect(page.getByTestId('multitrack')).toBeVisible();
+    const t = await page.evaluate(() => (window as any).__vipadMT.getState().session.tracks[0]);
+    expect([t.volumeDb, t.pan]).toEqual([-4, 0.5]);
   });
 });

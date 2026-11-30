@@ -78,7 +78,10 @@ interface EditorState {
   dismissToast: (id: number) => void;
 
   newDoc: (name: string, audio: AudioData, opts?: { id?: string; markers?: Marker[]; dirty?: boolean; background?: boolean }) => string;
+  /** Open audio files and/or .vipad projects. */
   openFiles: (files: File[] | FileList) => Promise<void>;
+  /** Open audio files only (decoded into new tabs). */
+  openAudioFiles: (files: File[]) => Promise<void>;
   closeDoc: (id: string) => void;
   setActive: (id: string) => void;
   renameDoc: (id: string, name: string) => void;
@@ -113,8 +116,6 @@ interface EditorState {
   insertFile: (f: File) => Promise<void>;
   removeMarker: (id: string) => void;
   saveActiveToLibrary: () => Promise<void>;
-  saveAs: (name: string) => Promise<void>;
-  saveAll: () => Promise<void>;
   closeAll: () => void;
   grabNoiseSample: () => void;
   selectBetweenMarkers: () => void;
@@ -210,6 +211,11 @@ export const useEditor = create<EditorState>((set, get) => {
     },
 
     openFiles: async (files) => {
+      const list = Array.from(files); // copy now: callers clear the <input> right after calling us
+      const { openAnyFiles } = await import('../app/files');
+      await openAnyFiles(list);
+    },
+    openAudioFiles: async (files) => {
       const list = Array.from(files);
       for (const f of list) {
         set({ busy: `Opening ${f.name}…` });
@@ -489,23 +495,6 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     removeMarker: (id) => patchActive((x) => ({ markers: x.markers.filter((m) => m.id !== id) })),
 
-    saveAs: async (name) => {
-      const d = get().active();
-      if (!d) return;
-      const id = uid();
-      patchActive(() => ({ id, name }));
-      set({ activeId: id });
-      await get().saveActiveToLibrary();
-    },
-    saveAll: async () => {
-      const ids = get().docs.map((d) => d.id);
-      const prev = get().activeId;
-      for (const id of ids) {
-        set({ activeId: id });
-        await get().saveActiveToLibrary();
-      }
-      set({ activeId: prev });
-    },
     closeAll: () => {
       player.stop();
       set({ docs: [], activeId: null });

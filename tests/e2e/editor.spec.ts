@@ -53,6 +53,7 @@ test.describe('editor', () => {
   test('applies effects through dialogs (amplify, normalize, reverse, EQ)', async ({ page }) => {
     await generateTone(page, 2);
     const p0 = (await docInfo(page))!.peak;
+    await page.getByTestId('tab-levels').click();
     await page.getByTestId('fx-amplify').click();
     await page.getByLabel('Gain value').fill('-6');
     await page.getByTestId('effect-apply').click();
@@ -141,10 +142,13 @@ test.describe('editor', () => {
     expect(d.peak).toBeGreaterThan(0.01); // fake device produces a beep tone
   });
 
-  test('saves to the library and reopens', async ({ page }) => {
+  test('Save also keeps a copy in the library, which reopens it', async ({ page }) => {
+    await page.addInitScript(() => { (window as any).showSaveFilePicker = undefined; });
+    await page.reload();
+    await page.waitForFunction(() => (window as any).__vipad);
     await generateTone(page, 1);
-    await page.keyboard.press('Control+s');
-    await expect(page.locator('.toast-success').last()).toContainText('library');
+    await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
+    await expect(page.locator('.toast-success').last()).toContainText('Tone.vipad');
     await page.getByTestId('tab-tools').click();
     await page.getByRole('button', { name: 'Library' }).click();
     await expect(page.locator('.lib-list li')).toHaveCount(1);

@@ -27,6 +27,7 @@ import { isElectron } from './platform';
 import { useRecording, isRecording } from '../store/recording';
 import { LiveRecording } from '../components/LiveRecording';
 import { normalizeCode } from '../link/protocol';
+import { saveCurrent, pickAndOpen, openAnyFiles, listenForOpenedFiles } from './files';
 import { LinkDialog } from '../components/dialogs/LinkDialog';
 
 let autosaveStarted = false;
@@ -61,6 +62,8 @@ function useShortcuts() {
       const k = e.key.toLowerCase();
       const run = (fn: () => void) => { e.preventDefault(); fn(); };
       if (mod && e.key === ',') return run(() => st.setDialog({ type: 'settings' }));
+      if (mod && k === 's') return run(() => void saveCurrent(e.shiftKey));
+      if (mod && k === 'o') return run(() => void pickAndOpen());
       if (e.key === 'F11') return run(toggleFullscreen);
       if (mod && e.altKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) return run(() => cycleFile(e.key === 'ArrowRight' ? 1 : -1));
       // while recording: Space / R stop, P pauses, Esc discards
@@ -89,7 +92,6 @@ function useShortcuts() {
         return;
       }
       if (mod) {
-        if (k === 's' && e.shiftKey) return run(() => { const n = prompt('Save as', st.active()?.name ?? 'Untitled'); if (n) void st.saveAs(n); });
         if (k === 'w') return run(() => { const d = st.active(); if (d && (!d.dirty || !useSettings.getState().confirmClose || confirm(`Close “${d.name}”?\n\nIt stays recoverable for 30 days in Library → Recently closed.`))) st.closeDoc(d.id); });
         if (k === 'z' && e.shiftKey) return run(st.redo);
         if (k === 'z') return run(st.undo);
@@ -99,9 +101,7 @@ function useShortcuts() {
         if (k === 'v') return run(() => st.paste(e.shiftKey));
         if (k === 'a') return run(st.selectAll);
         if (k === 't') return run(st.trim);
-        if (k === 's') return run(() => void st.saveActiveToLibrary());
         if (k === 'e') return run(() => st.active() && st.setDialog({ type: 'export' }));
-        if (k === 'o') return run(() => document.querySelector<HTMLInputElement>('[data-testid=file-input]')?.click());
         if (k === 'n') return run(() => st.setDialog({ type: 'new' }));
         return;
       }
@@ -199,8 +199,9 @@ export function App() {
     const lq = (window as unknown as { launchQueue?: { setConsumer: (fn: (p: { files: FileSystemFileHandle[] }) => void) => void } }).launchQueue;
     lq?.setConsumer(async (params) => {
       const files = await Promise.all(params.files.map((h) => h.getFile()));
-      if (files.length) void useEditor.getState().openFiles(files);
+      if (files.length) void openAnyFiles(files, params.files);
     });
+    listenForOpenedFiles();
   }, []);
 
   const openPicker = () => document.querySelector<HTMLInputElement>('[data-testid=file-input]')?.click();

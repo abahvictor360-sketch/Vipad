@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Play, Pause, Square, SkipBack, SkipForward, Repeat, Circle, ZoomIn, ZoomOut, Maximize2, Volume2, Gauge } from 'lucide-react';
+import { Play, Pause, Square, SkipBack, SkipForward, Repeat, ZoomIn, ZoomOut, Maximize2, Volume2, Gauge } from 'lucide-react';
 import { useEditor, Doc } from '../store/editor';
 import { player } from '../audio/player';
 import { length } from '../audio/buffer';
@@ -140,9 +140,6 @@ export function Transport() {
         </button>
         <button className="icon-btn" title="Go to end (End)" aria-label="Go to end" disabled={disabled} onClick={() => (multitrack ? mt.setCursor(n) : st.setCursor(n))}>
           <SkipForward size={18} />
-        </button>
-        <button className={`rec-btn ${recording ? 'live' : ''}`} title={recording ? 'Stop recording (R)' : 'Record (R)'} aria-label={recording ? 'Stop recording' : 'Record'} aria-pressed={recording} onClick={() => (recording ? void rec.stop() : void rec.start('auto'))} data-testid="record">
-          <Circle size={14} fill="currentColor" />
         </button>
         <button className={`icon-btn toggle ${loop ? 'on' : ''}`} title="Loop (L)" aria-label="Loop playback" aria-pressed={loop} onClick={() => st.setLoop(!loop)}>
           <Repeat size={17} />

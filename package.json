@@ -79,6 +79,13 @@
     "asar": true,
     "fileAssociations": [
       {
+        "ext": "vipad",
+        "name": "Vipad Project",
+        "description": "Vipad audio project",
+        "mimeType": "application/x-vipad",
+        "role": "Editor"
+      },
+      {
         "ext": "wav",
         "name": "WAV Audio",
         "role": "Editor"

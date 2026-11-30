@@ -45,3 +45,15 @@ export function makeWav(seconds = 1, sr = 22050, freq = 330): Buffer {
   for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(Math.sin((2 * Math.PI * freq * i) / sr) * 12000), 44 + i * 2);
   return buf;
 }
+
+/** Open a top-level menu: the desktop menu bar when it is shown, otherwise the ☰ menu. */
+export async function openMenu(page: Page, name: string) {
+  if (await page.getByRole('menubar').isVisible()) await page.getByTestId(`mb-${name}`).click();
+  else {
+    await page.getByTestId('main-menu').click();
+    await page.getByTestId(`mm-${name}`).click();
+  }
+}
+
+/** A menu item by test id, in either the menu bar (mb-…) or the ☰ menu. */
+export const menuItem = (page: Page, testId: string) => page.locator(`[data-testid="${testId}"], [data-testid="mb-${testId}"]`).first();

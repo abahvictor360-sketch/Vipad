@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { openApp, docInfo, generateTone, dragSelect } from './helpers';
+import { openApp, docInfo, generateTone, dragSelect, openMenu, menuItem } from './helpers';
 
 let hasFfprobe = false;
 try { execFileSync('ffprobe', ['-version'], { stdio: 'ignore' }); hasFfprobe = true; } catch { /* optional */ }
@@ -97,7 +97,7 @@ test.describe('professional editing features', () => {
     });
     expect(bright).toBeGreaterThan(200);
     await page.getByTestId('rb-spectrogram').click();
-    await page.getByRole('button', { name: 'Amp +' }).click();
+    await page.getByRole('button', { name: 'Taller' }).click();
     expect(await page.evaluate(() => (window as any).__vipad.getState().ampZoom)).toBe(2);
   });
 
@@ -142,8 +142,7 @@ test.describe('professional editing features', () => {
     await page.getByTestId('rb-join').click();
     const joined = (await docInfo(page))!;
     expect(joined.name).toBe('Joined');
-    await page.getByTestId('main-menu').click();
-    await page.getByTestId('mm-Edit').click();
+    await openMenu(page, 'Edit');
     await page.getByRole('menuitem', { name: 'Extract Left Channel' }).click();
     const left = (await docInfo(page))!;
     expect(left.name).toBe('Joined (Left)');
@@ -203,7 +202,7 @@ test.describe('professional editing features', () => {
 
   test('recording countdown and sound-activated mode', async ({ page }) => {
     await page.evaluate(() => (window as any).__vipadSettings.getState().set({ recordCountdown: 3, soundActivated: true, soundThresholdDb: -40 }));
-    await page.getByTestId('record').click();
+    await page.getByTestId('topbar-record').click();
     await expect(page.getByTestId('countdown')).toHaveText('3');
     await expect(page.getByTestId('countdown')).toHaveText('2');
     await expect(page.getByTestId('countdown')).toHaveCount(0, { timeout: 5000 });

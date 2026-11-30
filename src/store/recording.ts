@@ -35,8 +35,10 @@ let guard: RecordingGuard | null = null;
 let seq = 1;
 
 const nameFor = () => {
+  // file-name friendly (no / or :) so it can be saved as-is: "Recording 2026-11-30 20.18"
   const d = new Date();
-  return `Recording ${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `Recording ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`;
 };
 
 export function describeMicError(e: unknown): string {

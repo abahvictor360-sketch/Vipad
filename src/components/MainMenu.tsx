@@ -9,38 +9,18 @@ import { EFFECTS, EFFECT_CATEGORIES } from '../audio/effects';
 import { length } from '../audio/buffer';
 import { modKey } from '../app/format';
 import { zoom } from './Transport';
-import { saveFile } from '../app/platform';
-import { serializeProject, parseProject } from '../app/project';
+import { saveCurrent, saveAllAsProject, pickAndOpen, forgetLink } from '../app/files';
 import { convertChannels } from '../audio/effects';
 import { checkForUpdates } from '../app/updates';
 import { createShortcut } from '../app/shortcut';
 import { pickAndInsertFile } from '../app/pickFile';
 
+/** Effects listed in the Levels and Restore menus (kept out of the Effects menu so nothing appears twice). */
+const IN_OTHER_MENUS = new Set(['amplify', 'loudnorm', 'normalize', 'envelope', 'fadeIn', 'fadeOut', 'compressor', 'limiter', 'gate',
+  'highpass', 'lowpass', 'dc', 'mbgate', 'denoise', 'denoiseSample', 'declick', 'interpolate', 'notch', 'declip', 'deess', 'removeSilence', 'trimSilence']);
+
 export type Item = { label: string; shortcut?: string; onClick?: () => void; disabled?: boolean; sub?: Item[]; testId?: string } | 'sep';
 
-const uid = () => Math.random().toString(36).slice(2, 10);
-
-async function openProject(file: File) {
-  const ed = useEditor.getState();
-  try {
-    const p = parseProject(await file.text(), uid);
-    for (const d of p.docs) ed.newDoc(d.name, d.audio);
-    useMultitrack.getState().clear();
-    useMultitrack.setState((s) => ({ session: p.session, version: s.version + 1 }));
-    if (p.session.tracks.length) useSettings.getState().set({ multitrack: true });
-    ed.toast(`Opened project ${file.name}`, 'success');
-  } catch (e) {
-    ed.toast(`Could not open project: ${(e as Error).message}`, 'error');
-  }
-}
-
-async function saveProject() {
-  const ed = useEditor.getState();
-  const json = serializeProject(ed.docs.map((d) => ({ name: d.name, audio: d.audio })), useMultitrack.getState().session);
-  const name = (ed.active()?.name ?? 'Vipad project').replace(/[\\/:*?"<>|]/g, '_');
-  await saveFile(new Blob([json], { type: 'application/json' }), `${name}.vipad`);
-  ed.toast('Project saved', 'success');
-}
 
 export function toggleFullscreen() {
   if (document.fullscreenElement) void document.exitFullscreen?.();
@@ -77,7 +57,7 @@ export function useMenus(loadRecent: boolean): Record<string, Item[]> {
   return {
     File: [
       { label: 'New File…', shortcut: `${modKey}+N`, onClick: () => ed.setDialog({ type: 'new' }) },
-      { label: 'Open File…', shortcut: `${modKey}+O`, onClick: () => document.querySelector<HTMLInputElement>('[data-testid=file-input]')?.click() },
+      { label: 'Open…', shortcut: `${modKey}+O`, onClick: () => void pickAndOpen(), testId: 'menu-open' },
       { label: 'Insert File at Cursor…', onClick: pickAndInsertFile, disabled: !doc },
       {
         label: 'Open Recent',
@@ -92,19 +72,16 @@ export function useMenus(loadRecent: boolean): Record<string, Item[]> {
           : [{ label: 'No recent files', disabled: true }],
       },
       'sep',
-      { label: 'Save File', shortcut: `${modKey}+S`, onClick: () => void ed.saveActiveToLibrary(), disabled: !doc },
-      { label: 'Save File As…', shortcut: `${modKey}+Shift+S`, onClick: () => { const n = prompt('Save as', doc?.name ?? 'Untitled'); if (n) void ed.saveAs(n); }, disabled: !doc },
-      { label: 'Save All Files', onClick: () => void ed.saveAll(), disabled: !docs.length },
-      { label: 'Close File', shortcut: `${modKey}+W`, onClick: () => doc && ed.closeDoc(doc.id), disabled: !doc },
-      { label: 'Close All', onClick: () => ed.closeAll(), disabled: !docs.length },
-      { label: 'Recently Closed (recover)…', onClick: () => ed.setDialog({ type: 'library' }) },
-      'sep',
-      { label: 'Open Project…', onClick: () => document.querySelector<HTMLInputElement>('[data-testid=project-input]')?.click(), testId: 'menu-open-project' },
-      { label: 'Save Project…', onClick: () => void saveProject(), disabled: !docs.length && !useMultitrack.getState().session.tracks.length },
+      { label: multitrack ? 'Save Session' : 'Save', shortcut: `${modKey}+S`, onClick: () => void saveCurrent(), disabled: multitrack ? !useMultitrack.getState().session.tracks.length : !doc, testId: 'menu-save' },
+      { label: multitrack ? 'Save Session As…' : 'Save As…', shortcut: `${modKey}+Shift+S`, onClick: () => void saveCurrent(true), disabled: multitrack ? !useMultitrack.getState().session.tracks.length : !doc, testId: 'menu-save-as' },
+      { label: 'Save All Tabs as One Project…', onClick: () => void saveAllAsProject(), disabled: !docs.length && !useMultitrack.getState().session.tracks.length, testId: 'menu-save-all' },
       'sep',
       { label: 'Export Audio…', shortcut: `${modKey}+E`, onClick: () => ed.setDialog({ type: 'export' }), disabled: !hasAudio },
-      { label: 'Batch Processor…', onClick: () => ed.setDialog({ type: 'batch' }) },
-      { label: 'Library…', onClick: () => ed.setDialog({ type: 'library' }) },
+      'sep',
+      { label: 'Close', shortcut: `${modKey}+W`, onClick: () => { if (doc) { forgetLink(doc.id); ed.closeDoc(doc.id); } }, disabled: !doc },
+      { label: 'Close All', onClick: () => ed.closeAll(), disabled: !docs.length },
+      'sep',
+      { label: 'Library & Recently Closed…', onClick: () => ed.setDialog({ type: 'library' }) },
     ],
     Edit: [
       { label: `Undo ${doc?.history.undoLabel ?? ''}`, shortcut: `${modKey}+Z`, onClick: ed.undo, disabled: !doc?.history.canUndo },
@@ -117,7 +94,6 @@ export function useMenus(loadRecent: boolean): Record<string, Item[]> {
       { label: 'Delete', shortcut: 'Del', onClick: ed.deleteSel, disabled: !hasSel },
       { label: 'Trim to Selection', shortcut: `${modKey}+T`, onClick: ed.trim, disabled: !hasSel },
       { label: 'Silence Selection', onClick: ed.silence, disabled: !hasSel },
-      { label: 'Insert Silence…', onClick: () => ed.setDialog({ type: 'generate', kind: 'silence' }), disabled: !doc },
       'sep',
       { label: `${settings.snapToZero ? '✓ ' : ''}Snap to Zero Crossings`, onClick: () => settings.set({ snapToZero: !settings.snapToZero }), testId: 'menu-snap' },
       'sep',
@@ -143,10 +119,12 @@ export function useMenus(loadRecent: boolean): Record<string, Item[]> {
       { label: 'Fade Out…', onClick: fx('fadeOut'), disabled: !hasAudio },
       { label: 'Compressor…', onClick: fx('compressor'), disabled: !hasAudio },
       { label: 'Limiter…', onClick: fx('limiter'), disabled: !hasAudio },
+      { label: 'Noise Gate…', onClick: fx('gate'), disabled: !hasAudio },
     ],
-    Effects: EFFECT_CATEGORIES.map((c) => ({
+    // effects that already have a home in the Levels or Restore menus are not repeated here
+    Effects: EFFECT_CATEGORIES.filter((c) => EFFECTS.some((e) => e.category === c && !IN_OTHER_MENUS.has(e.id))).map((c) => ({
       label: c,
-      sub: EFFECTS.filter((e) => e.category === c).map((e) => ({
+      sub: EFFECTS.filter((e) => e.category === c && !IN_OTHER_MENUS.has(e.id)).map((e) => ({
         label: `${e.name}…`,
         onClick: fx(e.id),
         disabled: !hasAudio || (e.stereoOnly && doc!.audio.channels.length < 2) || (e.needsProfile && !noiseProfile),
@@ -182,7 +160,7 @@ export function useMenus(loadRecent: boolean): Record<string, Item[]> {
     Generate: [
       { label: 'Tone…', onClick: () => ed.setDialog({ type: 'generate', kind: 'tone' }) },
       { label: 'Noise…', onClick: () => ed.setDialog({ type: 'generate', kind: 'noise' }) },
-      { label: 'Silence…', onClick: () => ed.setDialog({ type: 'generate', kind: 'silence' }), disabled: !doc },
+      { label: 'Insert Silence…', onClick: () => ed.setDialog({ type: 'generate', kind: 'silence' }), disabled: !doc },
       { label: 'DTMF Tones…', onClick: () => ed.setDialog({ type: 'generate', kind: 'dtmf' }) },
     ],
     Bookmark: [
@@ -194,12 +172,8 @@ export function useMenus(loadRecent: boolean): Record<string, Item[]> {
     Region: [
       { label: 'Select Region Between Bookmarks', onClick: ed.selectBetweenMarkers, disabled: !doc },
       { label: 'Zoom to Selection', onClick: () => zoom('selection'), disabled: !hasSel },
-      { label: 'Trim to Region', onClick: ed.trim, disabled: !hasSel },
     ],
     View: [
-      { label: `${useSettings.getState().showSidePanel ? '✓ ' : ''}Effects / Info / Markers Panel`, onClick: () => document.querySelector<HTMLButtonElement>('[data-testid=toggle-panel]')?.click() },
-      { label: multitrack ? '✓ Multitrack Mode' : 'Multitrack Mode', onClick: () => useSettings.getState().set({ multitrack: !multitrack }), testId: 'menu-multitrack' },
-      'sep',
       { label: `${doc?.view !== 'spectral' ? '✓ ' : ''}Waveform`, onClick: () => ed.setView('wave'), disabled: !doc, testId: 'menu-view-wave' },
       { label: `${doc?.view === 'spectral' ? '✓ ' : ''}Spectrogram`, onClick: () => ed.setView('spectral'), disabled: !doc, testId: 'menu-view-spectral' },
       'sep',
@@ -216,7 +190,6 @@ export function useMenus(loadRecent: boolean): Record<string, Item[]> {
       { label: 'Settings…', shortcut: `${modKey}+,`, onClick: () => ed.setDialog({ type: 'settings' }), testId: 'menu-settings' },
       { label: 'Frequency & Loudness Analysis…', onClick: () => ed.setDialog({ type: 'analysis' }), disabled: !hasAudio, testId: 'menu-analysis' },
       { label: 'Batch Processor…', onClick: () => ed.setDialog({ type: 'batch' }) },
-      { label: 'Library…', onClick: () => ed.setDialog({ type: 'library' }) },
     ],
     Window: [
       { label: 'Next File', shortcut: `${modKey}+Alt+→`, onClick: () => cycleFile(1), disabled: docs.length < 2 },
@@ -225,9 +198,6 @@ export function useMenus(loadRecent: boolean): Record<string, Item[]> {
       ...(docs.length
         ? docs.map((d, i): Item => ({ label: `${d.id === doc?.id && !multitrack ? '✓ ' : ''}${i + 1}. ${d.name}${d.dirty ? ' •' : ''}`, onClick: () => { useSettings.getState().set({ multitrack: false }); ed.setActive(d.id); }, testId: `win-file-${i}` }))
         : [{ label: 'No open files', disabled: true } as Item]),
-      'sep',
-      { label: 'Close File', shortcut: `${modKey}+W`, onClick: () => doc && ed.closeDoc(doc.id), disabled: !doc },
-      { label: 'Close All Files', onClick: () => ed.closeAll(), disabled: !docs.length },
       'sep',
       { label: `${!multitrack ? '✓ ' : ''}Waveform Editor`, onClick: () => useSettings.getState().set({ multitrack: false }), testId: 'win-editor' },
       { label: `${multitrack ? '✓ ' : ''}Multitrack Mixer`, onClick: () => useSettings.getState().set({ multitrack: true }), testId: 'win-multitrack' },
@@ -332,11 +302,6 @@ export function MainMenu() {
           )}
         </div>
       )}
-      <input type="file" accept=".vipad,application/json" className="sr-only" data-testid="project-input" onChange={(e) => {
-        const f = e.target.files?.[0];
-        e.target.value = '';
-        if (f) void openProject(f);
-      }} />
     </div>
   );
 }

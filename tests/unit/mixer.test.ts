@@ -42,21 +42,3 @@ describe('mixer', () => {
     expect(length(c)).toBe(100);
   });
 });
-
-import { serializeProject, parseProject } from '../../src/app/project';
-describe('project files', () => {
-  it('round-trips docs and the multitrack session losslessly', () => {
-    const s = sess([track('a', [clip('c1', 5, [0.25, -0.5])], { pan: 0.3, mute: true })]);
-    let n = 0;
-    const out = parseProject(serializeProject([{ name: 'Doc', audio: { sampleRate: 1000, channels: [Float32Array.from([0.1])] } }], s), () => `id${n++}`);
-    expect(out.docs[0].name).toBe('Doc');
-    expect(out.docs[0].audio.channels[0][0]).toBeCloseTo(0.1, 6);
-    expect(out.session.tracks[0].pan).toBe(0.3);
-    expect(out.session.tracks[0].mute).toBe(true);
-    expect(out.session.tracks[0].clips[0].start).toBe(5);
-    expect(Array.from(out.session.tracks[0].clips[0].audio.channels[1])).toEqual([0.25, -0.5]);
-  });
-  it('rejects other JSON', () => {
-    expect(() => parseProject('{"a":1}', () => 'x')).toThrow(/Vipad project/);
-  });
-});

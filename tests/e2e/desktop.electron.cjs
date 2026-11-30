@@ -24,6 +24,7 @@ const { chromium } = require('playwright');
   await win.click('[data-testid=generate-insert]');
   await win.waitForSelector('[data-testid=waveform]');
   await win.click('[data-testid=select-all]');
+  await win.click('[data-testid=tab-levels]');
   await win.click('[data-testid=fx-normalize]');
   await win.click('[data-testid=effect-apply]');
   await win.waitForSelector('.toast-success');
@@ -51,6 +52,24 @@ const { chromium } = require('playwright');
   }));
   console.log('vban:', JSON.stringify(vbanRes));
   if (!vbanRes.ok || vbanRes.n !== 512 || vbanRes.last !== 511) throw new Error('VBAN loopback failed');
+  // .vipad projects: double-clicking one while Vipad is open sends it to the running app (second instance),
+  // and Save then writes straight back to that file without asking again
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const projectPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vipad-')), 'Fixture tone.vipad');
+  fs.copyFileSync(path.join(__dirname, '..', 'fixtures', 'tone.vipad'), projectPath);
+  const second = spawn(exe, ['--no-sandbox', projectPath], { stdio: 'ignore' });
+  await win.waitForFunction(() => document.querySelector('.doc-tab.on')?.textContent?.includes('Fixture tone'), null, { timeout: 15000 });
+  second.kill();
+  const sizeBefore = fs.statSync(projectPath).size;
+  const saved = await win.evaluate(async (p) => {
+    const data = new Uint8Array(4096).fill(7);
+    data.set(new TextEncoder().encode('VIPADPRJ'));
+    return window.vipadDesktop.files.save({ defaultName: 'x.vipad', data, path: p });
+  }, projectPath);
+  if (!saved || saved.path !== projectPath || fs.statSync(projectPath).size === sizeBefore) throw new Error('Save did not write back to the opened project: ' + JSON.stringify(saved));
+  console.log('vipad project: opened from the OS and saved back to', saved.name);
   if (process.argv[3]) await win.screenshot({ path: process.argv[3] });
   console.log(JSON.stringify({ ok: true, title: await win.title(), page: win.url().replace(/.*\//, '') }));
   await browser.close().catch(() => {});

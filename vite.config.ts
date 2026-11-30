@@ -40,7 +40,7 @@ export default defineConfig({
         file_handlers: [
           {
             action: './app.html',
-            accept: { 'audio/*': ['.wav', '.mp3', '.ogg', '.flac', '.m4a', '.aac', '.opus', '.webm'] },
+            accept: { 'audio/*': ['.wav', '.mp3', '.ogg', '.flac', '.m4a', '.aac', '.opus', '.webm'], 'application/x-vipad': ['.vipad'] },
           },
         ],
       } as never,
