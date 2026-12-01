@@ -167,6 +167,9 @@ export const useRecording = create<RecordingState>((set, get) => ({
       if (dest === 'track') {
         const mt = useMultitrack.getState();
         mt.addTrack(`Recording ${mt.session.tracks.length + 1}`, audio, at);
+      } else if (docId && !st.docs.some((x) => x.id === docId)) {
+        // the tab was closed while recording: never lose the take, open it in a new tab instead
+        st.newDoc(name, audio, { dirty: true });
       } else if (docId) {
         if (st.activeId !== docId) st.setActive(docId);
         const d = st.docs.find((x) => x.id === docId)!;

@@ -63,7 +63,7 @@ async function select(page, a, b) {
   await page.getByTestId('empty-record').click();
   await page.waitForTimeout(4500);
   await shot(page, '02-record.jpg');
-  await page.getByTestId('rec-stop').click();
+  await page.getByTestId('tp-stop').click();
   await page.waitForTimeout(400);
   // close that take; use a realistic voice file instead
   await page.keyboard.press('Control+w');
@@ -80,8 +80,7 @@ async function select(page, a, b) {
 
   await page.getByTestId('tab-home').click();
   await select(page, 0.02, 0.06);
-  await page.getByTestId('main-menu').click();
-  await page.getByTestId('mm-Restore').click();
+  await page.getByTestId('mb-Restore').click();
   await shot(page, '05-noise.jpg');
   await page.keyboard.press('Escape');
 
@@ -108,6 +107,10 @@ async function select(page, a, b) {
   await page.getByTestId('tab-tools').click();
   await page.getByRole('button', { name: 'Library' }).click();
   await shot(page, '08-recovery.jpg');
+  await page.keyboard.press('Escape');
+  // File menu with the project Save commands
+  await page.getByTestId('mb-File').click();
+  await shot(page, '08-save.jpg');
   await page.keyboard.press('Escape');
 
   await page.getByTestId('rb-settings').click();

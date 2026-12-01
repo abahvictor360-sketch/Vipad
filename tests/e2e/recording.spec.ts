@@ -157,3 +157,42 @@ test('recordings are stereo by default, and older saved settings move to stereo 
   await page.waitForFunction(() => (window as any).__vipadSettings);
   expect(await page.evaluate(() => (window as any).__vipadSettings.getState().recordChannels)).toBe(1);
 });
+
+test.describe('recording edge cases', () => {
+  test.beforeEach(async ({ page }) => {
+    page.on('pageerror', (e) => { throw e; });
+    page.on('dialog', (d) => d.accept());
+    await openApp(page);
+  });
+
+  for (const how of ['tab ✕', 'Ctrl+W', 'Close All'] as const) {
+    test(`closing the tab being recorded into (${how}) never loses the take`, async ({ page }) => {
+      await page.getByTestId('topbar-record').click();
+      await page.waitForTimeout(1000);
+      if (how === 'tab ✕') await page.locator('.doc-tab-x').first().click();
+      else if (how === 'Ctrl+W') await page.keyboard.press('Control+w');
+      else await page.evaluate(() => (window as any).__vipad.getState().closeAll());
+      await page.getByTestId('rec-badge').click();
+      await expect.poll(async () => (await docInfo(page))?.length ?? 0).toBeGreaterThan(20000);
+      expect((await docInfo(page))!.name).toMatch(/^Recording/);
+    });
+  }
+
+  test('multitrack cannot be switched on mid-recording', async ({ page }) => {
+    await page.getByTestId('topbar-record').click();
+    await expect(page.getByTestId('multitrack-toggle')).toBeDisabled();
+    await page.getByTestId('rec-badge').click();
+    await expect(page.getByTestId('multitrack-toggle')).toBeEnabled();
+  });
+
+  test('a recording interrupted by a reload comes back without an empty leftover tab', async ({ page }) => {
+    await page.getByTestId('topbar-record').click();
+    await page.waitForTimeout(2500);
+    await page.reload();
+    await page.waitForFunction(() => (window as any).__vipad);
+    await expect(page.locator('.toast-success').last()).toContainText('Recovered 1 unfinished recording');
+    const names = await page.locator('.doc-tab-name').allTextContents();
+    expect(names).toHaveLength(1);
+    expect(names[0]).toContain('(recovered)');
+  });
+});

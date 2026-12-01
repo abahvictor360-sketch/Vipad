@@ -103,6 +103,11 @@ export async function startAutosave(): Promise<void> {
     const open = (await R.allDocs()).filter((d) => !d.closedAt).sort((a, b) => a.order - b.order);
     for (const d of open) {
       if (useEditor.getState().docs.some((x) => x.id === d.id)) continue;
+      // an empty tab that an interrupted recording was going into: the recovered take replaces it
+      if (recovered && !d.channels[0]?.length) {
+        await R.deleteDoc(d.id);
+        continue;
+      }
       useEditor.getState().newDoc(d.name, { sampleRate: d.sampleRate, channels: d.channels }, { id: d.id, markers: d.markers, dirty: d.dirty, background: true });
       restoredFiles++;
     }

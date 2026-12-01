@@ -15,6 +15,7 @@ import { modKey } from '../app/format';
 import { MainMenu } from './MainMenu';
 import { AutosaveBadge } from './Chrome';
 import { saveCurrent, pickAndOpen } from '../app/files';
+import { useRecording } from '../store/recording';
 import { useMultitrack } from '../store/multitrack';
 import { sessionLength } from '../audio/mixer';
 import { exportMix } from './MultiTrack';
@@ -59,6 +60,7 @@ export function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   const hasSel = !!doc?.selection;
   const hasAudio = !!doc && doc.audio.channels[0].length > 0;
   const mtLength = useMultitrack((m) => sessionLength(m.session));
+  const recBusy = useRecording((r) => r.status !== 'idle');
   const fx = (id: string) => () => st.setDialog({ type: 'effect', effectId: id });
 
   const groups: Record<Tab, { title: string; items: Btn[] }[]> = {
@@ -259,9 +261,9 @@ export function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
         </nav>}
         <div className="topbar-actions">
           <AutosaveBadge />
-          <label className="mt-switch" title="Turn multitrack mode on or off">
+          <label className="mt-switch" title={recBusy ? 'Finish the recording first' : 'Turn multitrack mode on or off'}>
             <span className="hide-sm">Multitrack</span>
-            <input type="checkbox" role="switch" aria-label="Multitrack mode" checked={multitrack} onChange={(e) => useSettings.getState().set({ multitrack: e.target.checked })} data-testid="multitrack-toggle" />
+            <input type="checkbox" role="switch" aria-label="Multitrack mode" checked={multitrack} disabled={recBusy} onChange={(e) => useSettings.getState().set({ multitrack: e.target.checked })} data-testid="multitrack-toggle" />
           </label>
           <LinkBadge />
           <RecBadge />

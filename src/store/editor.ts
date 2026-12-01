@@ -353,9 +353,9 @@ export const useEditor = create<EditorState>((set, get) => {
       const e = EFFECTS_BY_ID[effectId];
       if (!d || !e) return;
       if (B.length(d.audio) === 0) return get().toast('Nothing to process — record or open audio first');
-      if (e.stereoOnly && d.audio.channels.length < 2) return get().toast(`${e.name} needs stereo audio`, 'error');
+      if (e.stereoOnly && d.audio.channels.length < 2) return get().toast(`${e.name} needs stereo audio`, 'info');
       const profile = get().noiseProfile;
-      if (e.needsProfile && !profile) return get().toast('Grab a noise sample first: select a section with only background noise, then Restore → Grab Noise Sample.', 'error');
+      if (e.needsProfile && !profile) return get().toast('Grab a noise sample first: select a section with only background noise, then Restore → Grab Noise Sample.', 'info');
       const range = targetRange(d);
       set((s) => ({ busy: `Applying ${e.name}…`, lastParams: { ...s.lastParams, [effectId]: params } }));
       player.stop();
@@ -420,7 +420,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     splitAtCursor: () => {
       const d = get().active();
-      if (!d || !d.cursor || d.cursor >= B.length(d.audio)) return get().toast('Place the cursor inside the audio to split it', 'error');
+      if (!d || !d.cursor || d.cursor >= B.length(d.audio)) return get().toast('Place the cursor inside the audio to split it', 'info');
       const at = d.selection?.start ?? d.cursor;
       get().newDoc(`${d.name} (1)`, B.slice(d.audio, { start: 0, end: at }), { background: true });
       get().newDoc(`${d.name} (2)`, B.slice(d.audio, { start: at, end: B.length(d.audio) }));
@@ -428,7 +428,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     splitAtMarkers: () => {
       const d = get().active();
-      if (!d?.markers.length) return get().toast('Add markers (M) where you want to split first', 'error');
+      if (!d?.markers.length) return get().toast('Add markers (M) where you want to split first', 'info');
       const cuts = [0, ...d.markers.map((m) => m.pos).filter((p) => p > 0 && p < B.length(d.audio)), B.length(d.audio)];
       let n = 0;
       for (let i = 0; i < cuts.length - 1; i++) {
@@ -455,7 +455,7 @@ export const useEditor = create<EditorState>((set, get) => {
         else if (start >= 0 && ++quiet >= minWin) { parts.push([start, w - quiet + 1]); start = -1; quiet = 0; }
       });
       if (start >= 0) parts.push([start, loud.length]);
-      if (parts.length < 2) return get().toast('No silent gaps long enough to split on', 'error');
+      if (parts.length < 2) return get().toast('No silent gaps long enough to split on', 'info');
       const pad = 0.05;
       parts.forEach(([s, e], i) => {
         const r = { start: Math.max(0, Math.round((s * 0.01 - pad) * sr)), end: Math.min(n, Math.round((e * 0.01 + pad) * sr)) };
@@ -465,7 +465,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     joinAll: () => {
       const docs = get().docs.filter((x) => B.length(x.audio) > 0);
-      if (docs.length < 2) return get().toast('Open two or more files to join them', 'error');
+      if (docs.length < 2) return get().toast('Open two or more files to join them', 'info');
       let out = B.clone(docs[0].audio);
       for (const x of docs.slice(1)) out = B.concat(out, x.audio);
       get().newDoc('Joined', out);
@@ -473,7 +473,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     extractChannel: (ch) => {
       const d = get().active();
-      if (!d || d.audio.channels.length < 2) return get().toast('Channel extraction needs a stereo file', 'error');
+      if (!d || d.audio.channels.length < 2) return get().toast('Channel extraction needs a stereo file', 'info');
       get().newDoc(`${d.name} (${ch ? 'Right' : 'Left'})`, { sampleRate: d.audio.sampleRate, channels: [new Float32Array(d.audio.channels[ch])] });
     },
     insertFile: async (f) => {
@@ -501,7 +501,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     grabNoiseSample: () => {
       const d = get().active();
-      if (!d?.selection) return get().toast('Select a short section that contains only background noise, then grab it.', 'error');
+      if (!d?.selection) return get().toast('Select a short section that contains only background noise, then grab it.', 'info');
       const sample = B.slice(d.audio, d.selection);
       set({ noiseProfile: sample });
       get().toast(`Noise sample captured (${(B.length(sample) / sample.sampleRate).toFixed(2)} s). Now use “Apply Subtraction from Noise Sample”.`, 'success');
