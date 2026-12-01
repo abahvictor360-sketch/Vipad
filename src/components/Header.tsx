@@ -61,6 +61,15 @@ export function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   const hasAudio = !!doc && doc.audio.channels[0].length > 0;
   const mtLength = useMultitrack((m) => sessionLength(m.session));
   const recBusy = useRecording((r) => r.status !== 'idle');
+  // undo / redo for whichever editor is showing (waveform file or multitrack session)
+  const mtUndo = useMultitrack((m) => m.undoStack.length);
+  const mtRedo = useMultitrack((m) => m.redoStack.length);
+  const undo = multitrack
+    ? { can: !!mtUndo && !recBusy, label: '', run: () => useMultitrack.getState().undo() }
+    : { can: !!doc?.history.canUndo && !recBusy, label: doc?.history.undoLabel ?? '', run: st.undo };
+  const redo = multitrack
+    ? { can: !!mtRedo && !recBusy, label: '', run: () => useMultitrack.getState().redo() }
+    : { can: !!doc?.history.canRedo && !recBusy, label: doc?.history.redoLabel ?? '', run: st.redo };
   const fx = (id: string) => () => st.setDialog({ type: 'effect', effectId: id });
 
   const groups: Record<Tab, { title: string; items: Btn[] }[]> = {
@@ -72,13 +81,6 @@ export function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
           { label: 'Open', icon: <FolderOpen size={18} />, onClick: () => void pickAndOpen(), title: `Open an audio file or a Vipad project (${modKey}+O)`, testId: 'open' },
           { label: 'Save', icon: <Save size={18} />, onClick: () => void saveCurrent(), disabled: !doc, title: `Save as a Vipad project you can keep editing (${modKey}+S)`, testId: 'save' },
           { label: 'Save As', icon: <FilePenLine size={18} />, onClick: () => void saveCurrent(true), disabled: !doc, title: `Save a copy under a new name (${modKey}+Shift+S)`, testId: 'save-as' },
-        ],
-      },
-      {
-        title: 'History',
-        items: [
-          { label: 'Undo', icon: <Undo2 size={18} />, onClick: st.undo, disabled: !doc?.history.canUndo, title: `Undo ${doc?.history.undoLabel ?? ''} (${modKey}+Z)`, testId: 'undo' },
-          { label: 'Redo', icon: <Redo2 size={18} />, onClick: st.redo, disabled: !doc?.history.canRedo, title: `Redo ${doc?.history.redoLabel ?? ''} (${modKey}+Shift+Z)`, testId: 'redo' },
         ],
       },
       {
@@ -260,6 +262,10 @@ export function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
           ))}
         </nav>}
         <div className="topbar-actions">
+          <div className="undo-redo" role="group" aria-label="Undo and redo">
+            <button className="icon-btn" onClick={undo.run} disabled={!undo.can} title={`Undo${undo.label ? ` ${undo.label}` : ''} (${modKey}+Z)`} aria-label={`Undo${undo.label ? ` ${undo.label}` : ''}`} data-testid="undo"><Undo2 size={18} /></button>
+            <button className="icon-btn" onClick={redo.run} disabled={!redo.can} title={`Redo${redo.label ? ` ${redo.label}` : ''} (${modKey}+Shift+Z)`} aria-label={`Redo${redo.label ? ` ${redo.label}` : ''}`} data-testid="redo"><Redo2 size={18} /></button>
+          </div>
           <AutosaveBadge />
           <label className="mt-switch" title={recBusy ? 'Finish the recording first' : 'Turn multitrack mode on or off'}>
             <span className="hide-sm">Multitrack</span>

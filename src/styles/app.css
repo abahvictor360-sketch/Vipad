@@ -620,3 +620,25 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; background: var(--surfac
 .empty-watermark svg { width: 100%; height: 100%; display: block; }
 /* the ☰ menu repeats the menu bar, so hide it wherever the menu bar is shown */
 @media (min-width: 1000px) { .app-header.has-menubar .mm { display: none; } }
+/* Undo / Redo: always in the top bar, for the waveform editor and multitrack */
+.undo-redo { display: flex; align-items: center; gap: 2px; padding-right: 6px; margin-right: 2px; border-right: 1px solid var(--border); }
+.undo-redo .icon-btn { width: 36px; height: 36px; }
+@media (max-width: 760px) { .undo-redo { padding-right: 2px; border-right: 0; } .undo-redo .icon-btn { width: 34px; height: 34px; } }
+@media (max-width: 760px) {
+  .topbar-actions { gap: 4px; }
+  .undo-redo { gap: 0; margin-right: 0; }
+  .undo-redo .icon-btn { width: 32px; height: 36px; min-width: 32px; }
+}
+@media (max-width: 400px) { .topbar .brand { display: none; } }
+@media (max-width: 360px) {
+  .topbar { padding: 0 6px; gap: 4px; }
+  .mm-btn { width: 36px; height: 36px; }
+  .undo-redo .icon-btn { width: 30px; min-width: 30px; }
+  .mt-switch input, .set-toggle input.mt-small { width: 42px; height: 26px; }
+  .mt-switch input::after { width: 20px; height: 20px; }
+  .mt-switch input:checked::after { transform: translateX(16px); }
+}
+@media (min-width: 1001px) and (max-width: 1100px) {
+  .tabs button { padding-left: 9px; padding-right: 9px; }
+  .undo-redo { padding-right: 4px; }
+}

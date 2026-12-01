@@ -54,3 +54,12 @@ test('tablet sizes: nothing spills off-screen, toolbar sections stay readable, t
     await page.getByTestId('multitrack-toggle').click();
   }
 });
+
+test('the top bar fits on a 320 px phone, with undo and redo visible', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/app.html?e2e');
+  await page.waitForFunction(() => (window as any).__vipad);
+  for (const id of ['undo', 'redo', 'topbar-record']) await expect(page.getByTestId(id)).toBeVisible();
+  const right = await page.evaluate(() => document.querySelector('.topbar-actions')!.lastElementChild!.getBoundingClientRect().right);
+  expect(right).toBeLessThanOrEqual(320);
+});

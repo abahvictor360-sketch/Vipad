@@ -84,8 +84,12 @@ export function useMenus(loadRecent: boolean): Record<string, Item[]> {
       { label: 'Library & Recently Closed…', onClick: () => ed.setDialog({ type: 'library' }) },
     ],
     Edit: [
-      { label: `Undo ${doc?.history.undoLabel ?? ''}`, shortcut: `${modKey}+Z`, onClick: ed.undo, disabled: !doc?.history.canUndo },
-      { label: `Redo ${doc?.history.redoLabel ?? ''}`, shortcut: `${modKey}+Y`, onClick: ed.redo, disabled: !doc?.history.canRedo },
+      multitrack
+        ? { label: 'Undo', shortcut: `${modKey}+Z`, onClick: () => useMultitrack.getState().undo(), disabled: !useMultitrack.getState().undoStack.length, testId: 'menu-undo' }
+        : { label: `Undo ${doc?.history.undoLabel ?? ''}`.trim(), shortcut: `${modKey}+Z`, onClick: ed.undo, disabled: !doc?.history.canUndo, testId: 'menu-undo' },
+      multitrack
+        ? { label: 'Redo', shortcut: `${modKey}+Y`, onClick: () => useMultitrack.getState().redo(), disabled: !useMultitrack.getState().redoStack.length, testId: 'menu-redo' }
+        : { label: `Redo ${doc?.history.redoLabel ?? ''}`.trim(), shortcut: `${modKey}+Y`, onClick: ed.redo, disabled: !doc?.history.canRedo, testId: 'menu-redo' },
       'sep',
       { label: 'Cut', shortcut: `${modKey}+X`, onClick: ed.cut, disabled: !hasSel },
       { label: 'Copy', shortcut: `${modKey}+C`, onClick: ed.copy, disabled: !hasSel },

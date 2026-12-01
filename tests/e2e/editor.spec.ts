@@ -221,3 +221,36 @@ test.describe('export channels & sample rate', () => {
     await expect(page.getByTestId('mp3-rate-note')).toHaveCount(0);
   });
 });
+
+test.describe('undo / redo in the top bar', () => {
+  test('always visible: undo an effect from the Effects tab, then redo it', async ({ page }) => {
+    page.on('pageerror', (e) => { throw e; });
+    await openApp(page);
+    await generateTone(page, 1);
+    await expect(page.getByTestId('undo')).toBeDisabled();
+    const before = (await docInfo(page))!.peak;
+    await page.getByTestId('tab-effects').click();
+    await page.getByTestId('fx-reverse').click();
+    await page.getByTestId('effect-apply').click();
+    await expect(page.getByTestId('undo')).toBeEnabled();
+    await expect(page.getByTestId('undo')).toHaveAttribute('title', /Undo Reverse/);
+    await page.getByTestId('undo').click();
+    await expect(page.getByTestId('redo')).toBeEnabled();
+    expect((await docInfo(page))!.peak).toBeCloseTo(before, 5);
+    await page.getByTestId('redo').click();
+    await expect(page.getByTestId('redo')).toBeDisabled();
+  });
+
+  test('in multitrack mode they undo and redo track changes', async ({ page }) => {
+    await openApp(page);
+    await generateTone(page, 1);
+    await page.getByTestId('multitrack-toggle').check();
+    await page.getByTestId('mt-add-track').click();
+    const tracks = () => page.evaluate(() => (window as any).__vipadMT.getState().session.tracks.length);
+    expect(await tracks()).toBe(1);
+    await page.getByTestId('undo').click();
+    expect(await tracks()).toBe(0);
+    await page.getByTestId('redo').click();
+    expect(await tracks()).toBe(1);
+  });
+});

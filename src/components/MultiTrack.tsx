@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  Plus, FileAudio, Upload, Scissors, Copy, Trash2, Pencil, Layers, Undo2, Redo2, X, Volume2,
+  Plus, FileAudio, Upload, Scissors, Copy, Trash2, Pencil, Layers, X, Volume2,
   Save,
 } from 'lucide-react';
 import { saveSession } from '../app/files';
@@ -280,8 +280,6 @@ export function MultiTrack() {
     { label: 'Add Track', icon: <Plus size={17} />, onClick: () => mt.addTrack(), testId: 'mt-add-track' },
     { label: 'Add File as Track', icon: <FileAudio size={17} />, onClick: () => doc && mt.addTrack(doc.name, doc.audio, mt.cursor), disabled: !doc || !length(doc.audio), title: 'Add the file open in the editor as a new track at the cursor', testId: 'mt-add-doc' },
     { label: 'Import', icon: <Upload size={17} />, onClick: () => fileRef.current?.click(), testId: 'mt-import' },
-    { label: 'Undo', icon: <Undo2 size={17} />, onClick: mt.undo, disabled: !mt.undoStack.length },
-    { label: 'Redo', icon: <Redo2 size={17} />, onClick: mt.redo, disabled: !mt.redoStack.length },
     { label: 'Split', icon: <Scissors size={17} />, onClick: () => { if (!mt.splitSelected()) ed.toast('Place the cursor inside a clip to split it'); }, title: 'Split clip at cursor (S)', testId: 'mt-split' },
     { label: 'Duplicate', icon: <Copy size={17} />, onClick: mt.duplicateSelected, disabled: !sel, title: 'Duplicate clip (Ctrl+D)' },
     { label: 'Delete Clip', icon: <Trash2 size={17} />, onClick: () => sel && mt.removeClip(sel.clip.id), disabled: !sel, testId: 'mt-delete-clip' },
